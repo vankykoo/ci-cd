@@ -1,0 +1,4 @@
+com\example\shorturl\util\Base62EncoderTest.class
+com\example\shorturl\service\UrlServiceTest.class
+com\example\shorturl\ShortUrlServiceIntegrationTest.class
+com\example\shorturl\controller\UrlControllerTest.class

@@ -1,0 +1,32 @@
+# =================================================================== #
+#  .dockerignore: Exclude files from the Docker build context         #
+# =================================================================== #
+# This file prevents unnecessary files from being sent to the Docker daemon,
+# speeding up the build process and avoiding potential security issues.
+
+# Git version control files
+.git
+.gitignore
+
+# Maven build output
+target/
+
+# IDE-specific files
+.idea/
+.vscode/
+*.iml
+
+# Log files
+*.log
+logs/
+
+# Documentation and local configuration
+README.md
+AGENTS.md
+docs/
+openspec/
+.kilocode/
+
+# OS-specific files
+.DS_Store
+Thumbs.db
