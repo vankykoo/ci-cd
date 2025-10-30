@@ -1,0 +1,44 @@
+# 工作流的名称，会显示在 GitHub Actions 的 UI 界面上
+name: Java CI with Maven
+
+# 触发工作流的事件。这里我们设置为：当有代码 push 到 main 分支时触发
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ] # 当有针对 main 分支的 Pull Request 时也触发
+
+# 工作流包含的一系列“作业”（jobs）
+jobs:
+  # 我们定义一个名为 “build” 的作业
+  build:
+    # 指定该作业运行在什么环境的虚拟机上。'ubuntu-latest' 是一个常用的选择
+    runs-on: ubuntu-latest
+
+    # 作业中包含的一系列“步骤”（steps）
+    steps:
+      # 第一步：检出代码
+      # 使用官方的 actions/checkout@v3 action，它会将你的仓库代码下载到虚拟机工作区
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      # 第二步：设置 JDK 环境
+      # 使用官方的 actions/setup-java@v3 action，设置我们需要的 Java 版本
+      - name: Set up JDK 17
+        uses: actions/setup-java@v3
+        with:
+          java-version: '17'
+          distribution: 'temurin' # Eclipse Temurin 是一个可靠的 OpenJDK 发行版
+          cache: 'maven' # 缓存 Maven 的依赖包，后续构建会更快
+
+      # 第三步：使用 Maven 构建和测试
+      # 'run' 关键字用来执行命令行指令
+      - name: Build with Maven
+        run: mvn -B package --file pom.xml
+
+      # 如果你需要上传构建产物（例如 JAR 文件）以供后续步骤（如部署）使用，可以取消下面的注释
+      # - name: Upload artifact
+      #   uses: actions/upload-artifact@v3
+      #   with:
+      #     name: url-shortener-jar
+      #     path: target/*.jar
