@@ -1,0 +1,37 @@
+# =============================================== #
+#  Test-specific Spring Boot configuration        #
+# =============================================== #
+# This file overrides the main application.yml for tests.
+# It ensures tests run in a consistent and isolated environment.
+
+spring:
+  # Use a dedicated in-memory H2 database for tests
+  # This ensures test data is ephemeral and does not conflict with dev data
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  # Set JPA to 'create-drop' to ensure a clean database for each test run
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false # Keep test logs clean, can be set to true for debugging
+    properties:
+      hibernate:
+        format_sql: false
+        dialect: org.hibernate.dialect.H2Dialect
+
+  # Disable H2 console for tests to avoid unnecessary overhead
+  h2:
+    console:
+      enabled: false
+
+# Ensure the server runs on a random port to avoid conflicts during parallel test execution
+server:
+  port: 0
+
+# Define a base URL for test environment, useful for TestRestTemplate
+app:
+  base-url: http://localhost

@@ -7,11 +7,12 @@ import com.example.shorturl.exception.UrlNotFoundException;
 import com.example.shorturl.repository.UrlRepository;
 import com.example.shorturl.service.UrlService;
 import com.example.shorturl.util.Base62Encoder;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -19,14 +20,19 @@ import org.springframework.transaction.annotation.Transactional;
  * 实现短链接的创建和查询功能
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class UrlServiceImpl implements UrlService {
     
     private final UrlRepository urlRepository;
+    private final UrlServiceImpl self;
     
     @Value("${app.base-url}")
     private String baseUrl;
+    
+    public UrlServiceImpl(UrlRepository urlRepository, @Lazy UrlServiceImpl self) {
+        this.urlRepository = urlRepository;
+        this.self = self;
+    }
     
     /**
      * 创建短链接
@@ -37,14 +43,40 @@ public class UrlServiceImpl implements UrlService {
      * 4. 如果不存在,创建新的短链接映射
      */
     @Override
-    @Transactional
     public CreateShortUrlResponse createShortUrl(CreateShortUrlRequest request) {
         String originalUrl = normalizeUrl(request.getOriginalUrl());
         
+        try {
+            return self.createShortUrlInternal(originalUrl);
+        } catch (DataIntegrityViolationException e) {
+            // 并发情况下,其他线程已经创建了记录
+            // 在新事务中重新查询
+            log.warn("Data integrity violation for {}, querying in new transaction...", originalUrl);
+            return self.findExistingUrl(originalUrl);
+        }
+    }
+    
+    /**
+     * 内部方法:在事务中创建短链接
+     */
+    @Transactional
+    public CreateShortUrlResponse createShortUrlInternal(String originalUrl) {
         // 检查URL是否已存在
         return urlRepository.findByOriginalUrl(originalUrl)
             .map(this::buildResponse)
             .orElseGet(() -> createNewShortUrl(originalUrl));
+    }
+    
+    /**
+     * 在新事务中查询已存在的URL
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public CreateShortUrlResponse findExistingUrl(String originalUrl) {
+        return urlRepository.findByOriginalUrl(originalUrl)
+            .map(this::buildResponse)
+            .orElseThrow(() -> new RuntimeException(
+                "Failed to find URL after concurrent creation: " + originalUrl
+            ));
     }
     
     /**
@@ -72,33 +104,24 @@ public class UrlServiceImpl implements UrlService {
      * @return 创建成功的响应对象
      */
     private CreateShortUrlResponse createNewShortUrl(String originalUrl) {
-        try {
-            // 第一步: 保存URL映射,获取自增ID
-            UrlMapping urlMapping = UrlMapping.builder()
-                .originalUrl(originalUrl)
-                .shortCode("") // 临时占位
-                .build();
-            
-            UrlMapping saved = urlRepository.save(urlMapping);
-            
-            // 第二步: 基于ID生成短码
-            String shortCode = Base62Encoder.encode(saved.getId());
-            
-            // 第三步: 更新短码
-            saved.setShortCode(shortCode);
-            UrlMapping updated = urlRepository.save(saved);
-            
-            log.info("创建短链接成功: {} -> {}", shortCode, originalUrl);
-            
-            return buildResponse(updated);
-            
-        } catch (DataIntegrityViolationException e) {
-            // 并发情况下可能已被其他线程创建,重新查询
-            log.warn("并发创建短链接,重新查询: {}", originalUrl);
-            return urlRepository.findByOriginalUrl(originalUrl)
-                .map(this::buildResponse)
-                .orElseThrow(() -> new RuntimeException("创建短链接失败"));
-        }
+        // 第一步: 保存URL映射,获取自增ID
+        UrlMapping urlMapping = UrlMapping.builder()
+            .originalUrl(originalUrl)
+            .shortCode("") // 临时占位
+            .build();
+        
+        UrlMapping saved = urlRepository.save(urlMapping);
+        
+        // 第二步: 基于ID生成短码
+        String shortCode = Base62Encoder.encode(saved.getId());
+        
+        // 第三步: 更新短码
+        saved.setShortCode(shortCode);
+        UrlMapping updated = urlRepository.save(saved);
+        
+        log.info("创建短链接成功: {} -> {}", shortCode, originalUrl);
+        
+        return buildResponse(updated);
     }
     
     /**
@@ -117,7 +140,7 @@ public class UrlServiceImpl implements UrlService {
     /**
      * 标准化URL
      * 确保URL包含http或https协议前缀
-     * 
+     *
      * @param url 原始URL
      * @return 标准化后的URL
      */
@@ -127,4 +150,5 @@ public class UrlServiceImpl implements UrlService {
         }
         return url;
     }
+
 }

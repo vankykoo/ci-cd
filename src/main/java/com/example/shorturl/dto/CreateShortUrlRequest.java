@@ -20,7 +20,7 @@ public class CreateShortUrlRequest {
      */
     @NotBlank(message = "URL不能为空")
     @Pattern(
-        regexp = "^(https?://)?([\\da-z.-]+)\\.([a-z.]{2,6})([/\\w .-]*)*/?$",
+        regexp = "^(https?://)?([\\da-zA-Z.-]+)\\.([a-zA-Z.]{2,})([/\\w.~:?#\\[\\]@!$&'()*+,;=%\\-]*)*/?$",
         message = "URL格式不正确"
     )
     private String originalUrl;

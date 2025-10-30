@@ -36,6 +36,8 @@ class UrlServiceTest {
     void setUp() {
         // 通过反射设置@Value注入的字段
         ReflectionTestUtils.setField(urlService, "baseUrl", "http://localhost:8080");
+        // 设置self为自己,用于模拟事务代理
+        ReflectionTestUtils.setField(urlService, "self", urlService);
     }
     
     @Test
